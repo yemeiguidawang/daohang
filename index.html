@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>HC-08 生成器 + BLE 调试助手</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:14px;-webkit-text-size-adjust:100%;padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right));background:#0f1420;color:#e8edf6;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+h1{font-size:19px;margin:0 0 4px}
+.sub{color:#8fa3c0;font-size:12px;margin-bottom:14px}
+.card{background:#182131;border:1px solid #2a3852;border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 10px;color:#7fd1ff;font-weight:600}
+label{display:block;font-size:12px;color:#9fb2cf;margin-bottom:3px}
+input,select,textarea{width:100%;background:#0d1422;color:#e8edf6;border:1px solid #33476b;border-radius:8px;padding:8px;font:13px/1.5 inherit;font-family:ui-monospace,Menlo,monospace}
+textarea{resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{flex:1;min-width:88px;background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:9px 10px;font-size:13px;font-weight:600}
+button.ghost{background:#263553;color:#bcd2f0}
+canvas{width:100%;height:260px;background:#0b1120;border:1px solid #33476b;border-radius:8px;touch-action:none;display:block;cursor:crosshair}
+.tabs{display:flex;gap:8px;margin-bottom:8px}
+.tabs button{background:#263553;color:#9fb2cf}
+.tabs button.on{background:#2b6cb0;color:#fff}
+#out{height:230px;font-size:12px;white-space:pre;overflow:auto}
+.hint{font-size:11px;color:#7c90b0;margin-top:6px}
+.ok{color:#7ee2a8}.bad{color:#ff9b9b}
+#iosTip{display:none;background:#3a2f18;border:1px solid #8a7030;color:#ffe6a8;border-radius:10px;padding:9px 10px;font-size:12px;line-height:1.6;margin-bottom:12px}
+#iosTip.on{display:block}
+#iosTip b{color:#fff}
+details{font-size:12px;color:#9fb2cf}
+details p{margin:6px 0}
+code{background:#0d1422;padding:1px 5px;border-radius:4px;color:#ffd48a;font-size:11px}
+.stat{font-size:12px;color:#8fa3c0;margin-top:8px}
+#segs{margin-top:8px;font:12px/1.7 ui-monospace,Menlo,monospace;color:#bcd2f0;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#segs b{color:#ffd48a;font-weight:600}
+.live{display:inline-block;background:#1d4733;color:#7ee2a8;border-radius:5px;padding:0 6px;font-size:11px;margin-left:6px}
+#nodes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nodechip{display:inline-flex;align-items:center;gap:6px;background:#0d1422;border:1px solid #33476b;border-radius:7px;padding:4px 6px 4px 9px;font:12px/1.4 ui-monospace,Menlo,monospace;color:#bcd2f0}
+.nodechip.on{border-color:#ffe066;color:#ffe066}
+.nodechip b{color:#ffd48a;font-weight:600}
+.nodechip button{flex:0 0 auto;min-width:0;width:22px;height:22px;padding:0;border-radius:5px;background:#3a2540;color:#ff9b9b;font-size:15px;line-height:20px}
+.delmode{display:flex;align-items:center;gap:6px;font-size:12px;color:#ff9b9b}
+.iwrap{position:relative;margin-top:10px}
+.iwrap>canvas{margin-top:0}
+#obsBox{display:none;margin-top:8px;background:#101827;border:1px solid #3a5f88;border-radius:10px;padding:10px}
+#obsBox.on{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+#lcv{width:104px;height:104px;background:#000;border:1px solid #33476b;border-radius:6px;image-rendering:pixelated;display:block;cursor:default;flex:0 0 auto}
+#obsSw{width:64px;height:64px;border-radius:8px;border:2px solid #6b7f9e;background:#33476b;flex:0 0 auto}
+#obsTxt{flex:1 1 150px;min-width:130px;font:12px/1.7 ui-monospace,Menlo,monospace;color:#e8edf6}
+#obsTxt b{color:#ffd48a;font-weight:600}
+#obsTxt .sm{font-size:11px;color:#7c90b0}
+#seedSw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #6b7f9e;background:#33476b;flex:0 0 auto}
+#lensIcon{position:absolute;display:none;z-index:12;width:38px;height:38px;border-radius:50%;
+  background:transparent;border:2px solid #7fd1ff;box-shadow:0 0 0 1px rgba(0,0,0,.45),0 2px 10px rgba(0,0,0,.45);
+  pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#lensHandle{position:absolute;right:-13px;bottom:-9px;width:34px;height:15px;border-radius:8px;
+  background:#ffe066;border:2px solid #7fd1ff;box-shadow:0 2px 9px rgba(0,0,0,.65);
+  transform:rotate(45deg);transform-origin:8px 7px;
+  pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;z-index:14}
+#lensHandle::before{content:'';position:absolute;inset:-14px -10px;pointer-events:auto}
+#lensHandle::after{content:'';position:absolute;right:-9px;top:-5px;width:21px;height:21px;border-radius:50%;
+  background:#ffe066;border:2px solid #7fd1ff;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none}
+#lensHandle.on{cursor:grabbing;background:#ffd000;box-shadow:0 0 12px rgba(255,224,102,.9)}
+#lensIcon i{position:absolute;left:50%;top:50%;width:2px;height:2px;transform:translate(-50%,-50%);
+  background:#fff;border-radius:50%;box-shadow:0 0 3px #000;pointer-events:none}
+#lensIcon i::before{content:'';position:absolute;left:-6px;top:0;width:14px;height:1px;background:rgba(255,255,255,.9)}
+#lensIcon i::after{content:'';position:absolute;left:0;top:-6px;width:1px;height:14px;background:rgba(255,255,255,.9)}
+#lensIcon.on{cursor:grabbing;border-color:#ffe066;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 0 12px rgba(255,224,102,.7)}
+.iconbar{display:none;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#ffe066}
+.iconbar.on{display:flex}
+.iconbar b{background:#263553;color:#ffd48a;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:600}
+.seedline{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:11px;color:#7c90b0}
+
+#bleSt{font-size:12px;padding:4px 9px;border-radius:20px;background:#3a2020;color:#ff9b9b}
+#bleSt.on{background:#1d4733;color:#7ee2a8}
+#bleLog{background:#080e18;border:1px solid #233047;border-radius:8px;height:210px;overflow:auto;padding:8px;
+  font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+#bleLog .rx{color:#7ee2a8}#bleLog .tx{color:#9ec5ff}#bleLog .err{color:#ff9b9b}#bleLog .sys{color:#8b9ab2}
+.blebox{background:#0d1524;border:1px solid #33435f;border-radius:8px;padding:9px;margin-bottom:8px}
+ol{font-size:12px;color:#c3cee0;padding-left:20px;margin:6px 0}li{margin-bottom:5px}
+</style>
+</head>
+<body>
+<div id="iosTip"><b>iPhone / iPad 使用提示</b><br>① 复制请用下方按钮，失败时<b>长按文本框 → 全选 → 拷贝</b>；<br>② 「下载」会存到「文件」App 的「下载项」；<br>③ 输出全是 HEX，发送栏必须切 <b>Hex</b> 模式；<br>④ 选图建议用「照片图库」里的 JPEG 截图（HEIC 可能读不出）。</div>
+<h1>HC-08 生成器 + <span class="live">BLE 助手</span></h1>
+<div class="sub">画路线 → 生成 <b>16 进制</b>帧 → <b>本页直接连 HC-08 发送</b>。也保留复制/导出给现成 BLE 助手用。</div>
+
+<div class="card">
+  <h2>⓪ 截图识别路线（离线，图片不上传）</h2>
+  <input type="file" id="ifile" accept="image/*" style="margin-bottom:8px">
+  <div class="grid">
+    <div><label>路线颜色</label><select id="imode">
+      <option value="auto">自动挑最显著有色线</option>
+      <option value="seed">放大镜取到的样本色（推荐）</option>
+      <option value="blue">蓝色导航线</option>
+      <option value="green">绿色导航线</option>
+      <option value="red">红色导航线</option>
+    </select></div>
+    <div><label>画布工具</label><select id="itool">
+      <option value="ref">拖参考线（定比例）</option>
+      <option value="seed">抓柄拖放大镜取色</option>
+      <option value="none">只看不动</option>
+    </select></div>
+    <div><label>颜色容差 (0-150)</label><input id="itol" type="number" value="70" step="5" min="10" max="150"></div>
+    <div><label>折线简化容差 (px)</label><input id="ieps" type="number" value="6" step="1" min="2" max="30"></div>
+  </div>
+  <div class="row">
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9fb2cf"><input type="checkbox" id="idilate" style="width:auto"> 补断线</label>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9fb2cf"><input type="checkbox" id="refOn" checked style="width:auto"> 参考线（两点）</label>
+    <button id="btnRec" style="flex:2">识别并生成路点</button>
+  </div>
+  <div class="row">
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9fb2cf"><input type="checkbox" id="overwrite" checked style="width:auto"> 识别结果覆盖现有路点</label>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9fb2cf"><input type="checkbox" id="autorec" checked style="width:auto"> 自动识别</label>
+    <label class="delmode"><input type="checkbox" id="preDel" checked style="width:auto"> 原图点节点删除</label>
+  </div>
+  <div class="iconbar" id="iconbar"><b>🔍 抓柄拖</b><span>按住圆圈<b>右下方黄色小柄</b>拖动，手指不遮镜面，中心十字＝准星；放大格子与大色块显示在图片外的观察框，不遮原图；也可直接点图</span></div>
+  <div class="iwrap" id="iwrap">
+    <canvas id="icv"></canvas>
+    <div id="lensIcon"><i></i><div id="lensHandle"></div></div>
+  </div>
+  <div id="obsBox">
+    <canvas id="lcv" width="130" height="130"></canvas>
+    <div id="obsSw"></div>
+    <div id="obsTxt">
+      <div>准星色 <b id="lensRGB">rgb(—)</b></div>
+      <div class="sm" id="obsTip">抓黄色小柄拖动定位 · 松手确认<br>白/灰背景不取样；此框在图片外，不遮挡原图</div>
+    </div>
+  </div>
+  <div class="seedline"><span id="seedSw"></span><span id="seedTxt">当前样本色：自动 / 未取色</span></div>
+  <div class="grid" style="margin-top:8px">
+    <div><label>参考线实长 (m)</label><input id="refM" type="number" value="10" step="1" min="0.1"></div>
+    <div><label>或直接填 px/m</label><input id="pxm" type="number" value="" placeholder="留空=用参考线"></div>
+  </div>
+  <div class="hint" id="istat">选截图 → <b>立即自动识别并写入 ①</b>。抓错线就把「画布工具」切到<b>抓柄拖放大镜取色</b>：图上出现一个放大镜图标，<b>抓右下方黄色小柄拖到路线颜色上松手</b>即确认（手指不遮镜面），途中图片外的观察框实时显示放大格子与颜色，原图不被遮挡，识别结果随之更新；也可直接点图取色。拖 ①② 参考线或填 px/m 自动校准。勾「原图点节点删除」后点编号点即删。换图保留比例尺。</div>
+</div>
+
+<div class="card">
+  <h2>① 路点（相对起点的米坐标，x 东 / y 北）</h2>
+  <textarea id="wps" rows="6" placeholder="插入截图自动填入，或载入预设"></textarea>
+  <div class="row">
+    <label class="delmode"><input type="checkbox" id="delMode" style="width:auto"> 点节点删除</label>
+    <button class="ghost" id="btnDelSel">删选中</button>
+  </div>
+  <div id="nodes"></div>
+  <div class="row">
+    <select id="preset" style="flex:1.4">
+      <option value="">— 载入预设 —</option>
+      <option value="line">直线 5m</option>
+      <option value="L">L 形</option>
+      <option value="Z">Z 字</option>
+      <option value="loop">回字</option>
+    </select>
+    <button class="ghost" id="btnClear">清空</button>
+    <button class="ghost" id="btnFit">适配视图</button>
+  </div>
+  <div class="hint">每行 <code>x,y</code>；<code>#</code> 开头为注释。<b>插入截图即自动填入</b>（无需先清空）；拖动圆点改路点、点空白处追加；节点列表 / 主画布 / 原图三处都可删除节点，所有改动即时重算指令。</div>
+  <canvas id="cv" style="margin-top:10px"></canvas>
+  <div id="segs"></div>
+  <div class="stat" id="stat">—</div>
+</div>
+
+<div class="card">
+  <h2>② 纯追踪参数（改动即时重算）</h2>
+  <div class="grid">
+    <div><label>前视距 L (m)</label><input id="L" type="number" value="3.0" step="0.5" min="0.5"></div>
+    <div><label>基础速度 $B (0-100)</label><input id="base" type="number" value="15" step="1" min="1" max="100"></div>
+    <div><label>yaw 增益 K</label><input id="gain" type="number" value="1.2" step="0.1" min="0.1"></div>
+    <div><label>最大转向 (°/s)</label><input id="turn" type="number" value="60" step="5" min="5"></div>
+    <div><label>每拍间隔 (ms)</label><input id="dt" type="number" value="250" step="50" min="100" max="1000"></div>
+    <div><label>满速线速度 (m/s)</label><input id="vmax" type="number" value="0.8" step="0.1" min="0.1"></div>
+    <div><label>终点降速区 (m)</label><input id="slow" type="number" value="1.5" step="0.5" min="0"></div>
+    <div><label>最大拍数</label><input id="cap" type="number" value="800" step="100" min="50"></div>
+  </div>
+  <div class="row"><button id="btnGen">重新生成</button></div>
+  <div class="hint">$Y 限幅 ±100；仅接近终点时降速，不因检测到物体改指令（$O 只提示）。默认参数下直角弯会切角约 1m（纯追踪特性），前视距调小可减小，但会抖。</div>
+</div>
+
+<div class="card">
+  <h2>③ 输出 HEX（随路点/参数自动刷新）</h2>
+  <div class="tabs">
+    <button id="tabR" class="on">遥控帧 $B/$Y</button>
+    <button id="tabW">本体路点帧 $W</button>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <input type="checkbox" id="compactMode" checked style="width:auto"> <b>紧凑格式</b>（一拍一帧 <code>$B,15$Y,+035</code>，符合 BLE 20 字节）
+  </label>
+  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <input type="checkbox" id="withTime" style="width:auto"> 时间轴排程（CSV / JSON 导出含 t_ms）
+  </label>
+  <div class="row" style="align-items:center;gap:8px;margin-bottom:8px">
+    <span style="font-size:12px;color:#8b949e">导出格式</span>
+    <select id="expMode" style="max-width:210px">
+      <option value="lines">逐帧 HEX（一行一帧，粘 Hex 发送框）</option>
+      <option value="json">批量发送 JSON（带间隔）</option>
+      <option value="csv">CSV（t,frame_hex）</option>
+    </select>
+  </div>
+  <textarea id="out" readonly placeholder="自动生成中"></textarea>
+  <div class="row">
+    <button id="btnCopy">复制</button>
+    <button class="ghost" id="btnCopy1">复制下一帧</button>
+    <button class="ghost" id="btnDl">下载</button>
+  </div>
+  <div class="hint" id="check">—</div>
+  <div class="hint" id="expHint">输出为 <b>16 进制（空格分隔，大写）</b>：把 BLE 助手发送栏切到 <b>Hex</b>，粘一行 = 一次 writeCharacteristic。例 <code>24 42 2C 35 24 59 2C 2B 30 30 30</code> 即 <code>$B,5$Y,+000</code>。<b>千万别把整框内容粘进发送框一次发</b>——BLE 单包上限 20 字节，整串必报 <code>dataLen: 327 &gt; max: 20</code>（用 ④ 直连发送会自动拆成完整帧）。用「复制下一帧」逐帧发，或用「批量发送」250ms 一拍循环。</div>
+</div>
+
+
+<div class="card">
+  <h2>④ 直连发送（BLE 调试助手）</h2>
+  <div class="row">
+    <button id="bleConn">连接 HC-08</button>
+    <button class="ghost" id="bleDisc">断开</button>
+    <span id="bleSt">未连接</span>
+  </div>
+  <div class="hint" style="margin-bottom:9px">服务 <code>FFE0</code> / 特征 <code>FFE1</code>（Notify + Write）。需要 <b>https 或 localhost</b> + Web Bluetooth：安卓/桌面 Chrome、Edge，或 <b>iOS Safari 装 beacio 扩展后</b>打开 https 页面。</div>
+
+  <div class="row">
+    <label><input type="radio" name="bleSrc" value="gen" checked> <b>用生成结果</b>（实时）</label>
+    <label><input type="radio" name="bleSrc" value="list"> 帧列表</label>
+    <label><input type="radio" name="bleSrc" value="one"> 单帧</label>
+  </div>
+
+  <div id="bleGenBox" class="blebox">
+    <div class="hint" id="bleGenInfo">—</div>
+    <button class="ghost mini" id="bleFill">把生成结果填入帧列表</button>
+    <span class="hint">路线一改，循环发送下一拍自动跟着变，不用重新导出。</span>
+  </div>
+  <div id="bleListBox" class="blebox" style="display:none">
+    <textarea id="bleList" rows="6" spellcheck="false" placeholder="每行一帧 Hex"></textarea>
+    <div class="hint">每行 = 一次 write；也可把 ③ 导出的 HEX 行整段粘进来。</div>
+  </div>
+  <div id="bleOneBox" class="blebox" style="display:none">
+    <input id="bleHex" value="24 42 2C 35 24 59 2C 2B 30 30 30" spellcheck="false">
+  </div>
+
+  <div class="row" id="bleQuick"></div>
+
+  <div class="row">
+    <span style="font-size:12px">超长帧</span>
+    <select id="blePackMode" style="width:auto;padding:6px 8px">
+      <option value="slim">按 $ 拆完整帧 + 自动瘦身（推荐，杖侧无需改）</option>
+      <option value="skip">按 $ 拆完整帧 + 超长段跳过报错</option>
+    </select>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="bleStrict" checked> <b>严格完整帧</b>：每个包必须 <code>$</code> 开头且 ≤20 字节，否则不发</label>
+  </div>
+  <div class="row">
+    <span style="font-size:12px">发包间隔</span>
+    <input id="bleIv" value="100" style="width:76px"><span style="font-size:12px">ms</span>
+    <button id="bleStart">开始循环</button>
+    <button class="ghost" id="bleStop">停止</button>
+    <button class="ghost" id="bleOnce">发一帧（自动分包）</button>
+  </div>
+  <div class="hint" id="bleHint">只在 <code>$</code> 边界拆成<b>完整帧</b>，逐包 write；超长段自动压缩小数位，压不动就跳过报错。<b>绝不产生半截帧</b>，杖侧不用改代码。</div>
+
+  <div class="row" style="margin-top:10px">
+    <label><input type="checkbox" id="bleHexV" checked> Hex</label>
+    <label><input type="checkbox" id="bleTxtV" checked> Text</label>
+    <button class="ghost mini" id="bleClr">清屏</button>
+    <span class="hint" id="bleRxStat">RX 0 帧</span>
+  </div>
+  <div id="bleLog"></div>
+
+  <div class="hint" style="margin-top:10px">RX 每秒 <code>$H,9</code> 为心跳，挡探头出现 <code>$O,L,xxx</code> 为障碍回传；杖侧按住键才接收指令、超过 1 秒无新帧会清速度，循环发送别停太久。</div>
+</div>
+
+<div class="card">
+  <details open>
+    <summary><b>怎么用 / 限制（必看）</b></summary>
+    <p>0. 抓错线时用「抓柄拖放大镜取色」：画布工具切过去，图上出现放大镜图标，抓右下方黄色小柄拖到路线颜色上松手即确认，图片外的观察框实时显示放大格子与颜色、不遮原图，识别结果立刻更新；也可直接点图。样本色常驻显示在预览图下方。</p>
+    <p>1. 本页 ③ 只做离线计算；④ 可在 https 页面直连 HC-08。iOS Safari 本身不带 Web Bluetooth，<b>装了 beacio 扩展后即可直连</b>；没扩展时用复制配 BLE 助手 App，这页绕开的正是这一环。</p>
+    <p>2. <b>遥控帧</b>：复制到 BLE 串口助手（iPhone 用 Seriport / nRF Connect，安卓用串口助手）按 200~500ms 一拍发；或直接交给本页 ④ 发送（安卓 Chrome / 桌面 Chrome、Edge / 装了 beacio 的 iOS Safari https 版）。每行 <code>\n</code> 结尾、单包 ≤20 字节。杖侧 &gt;1s 收不到帧就归零，<b>锁屏会停</b>。这组帧是<b>按路线仿真出来的纯追踪结果</b>，路点一改就整段重算。</p>
+    <p>3. <b>本体路点帧</b>：配合以后本体版 <code>.ino</code>，手机只发一次 <code>$W</code> 序列，杖自己跑纯追踪，锁屏不受影响。这是 iPhone 最省事的形态。</p>
+    <p>4. 帧约定：<code>$N,1</code> 开会话 / <code>$N,0</code> 收工 / <code>$B,15</code> 基础速度 / <code>$Y,+035</code> 差速 / <code>$W,x,y</code> 相对米路点；杖回传 <code>$O,L,087</code> 只做提示，<b>不许改 $B、不许发 STOP、不许自动改 $Y</b>。</p>
+    <p>5. 停止条件只有<b>松手</b>（NO 握持串在 PC10→STBY 线里，硬件级断力）。GPS 户外 3~5m 误差、室内无星，最后 3m 靠 $O + 人。</p>
+  </details>
+</div>
+
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var pts=[], frames=[], track=[], mode='R', view=null, drag=null, sel=-1;
+
+function parse(){
+  var lines=$('wps').value.split('\n'), a=[];
+  for(var i=0;i<lines.length;i++){
+    var s=lines[i].trim();
+    if(!s||s.charAt(0)==='#') continue;
+    var m=s.match(/^\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)/);
+    if(m) a.push({x:parseFloat(m[1]),y:parseFloat(m[2]),line:i});
+  }
+  return a;
+}
+function num(id,d){var v=parseFloat($(id).value);return isFinite(v)?v:d}
+function clamp(v,a,b){return v<a?a:(v>b?b:v)}
+function norm(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a}
+function fmt(v){var s=v.toFixed(2);while(s.charAt(s.length-1)==='0')s=s.slice(0,-1);if(s.charAt(s.length-1)==='.')s=s.slice(0,-1);return s}
+function pad3(n){n=Math.round(Math.abs(n));return (n<10?'00':(n<100?'0':''))+n}
+function yframe(y){return '$Y,'+(y>=0?'+':'-')+pad3(y)}
+
+function geom(p){
+  var segs=[],acc=0;
+  for(var i=0;i<p.length-1;i++){
+    var dx=p[i+1].x-p[i].x, dy=p[i+1].y-p[i].y, len=Math.sqrt(dx*dx+dy*dy);
+    if(len>1e-6){segs.push({a:p[i],b:p[i+1],len:len,start:acc});acc+=len;}
+  }
+  return {segs:segs,total:acc};
+}
+function atArc(g,s){
+  s=clamp(s,0,g.total);
+  if(!g.segs.length) return {x:0,y:0};
+  for(var i=0;i<g.segs.length;i++){
+    var sg=g.segs[i];
+    if(s<=sg.start+sg.len||i===g.segs.length-1){
+      var u=clamp((s-sg.start)/sg.len,0,1);
+      return {x:sg.a.x+(sg.b.x-sg.a.x)*u,y:sg.a.y+(sg.b.y-sg.a.y)*u};
+    }
+  }
+  var l=g.segs[g.segs.length-1];return {x:l.b.x,y:l.b.y};
+}
+function closest(g,p){
+  var bs=0,bd=1e18;
+  for(var i=0;i<g.segs.length;i++){
+    var sg=g.segs[i],dx=sg.b.x-sg.a.x,dy=sg.b.y-sg.a.y;
+    var u=clamp(((p.x-sg.a.x)*dx+(p.y-sg.a.y)*dy)/(sg.len*sg.len),0,1);
+    var qx=sg.a.x+dx*u,qy=sg.a.y+dy*u;
+    var d=(p.x-qx)*(p.x-qx)+(p.y-qy)*(p.y-qy);
+    if(d<bd){bd=d;bs=sg.start+u*sg.len;}
+  }
+  return {s:bs,d:Math.sqrt(bd)};
+}
+
+function generate(){
+  frames=[]; track=[];
+  var g=geom(pts);
+  if(pts.length<2||g.total<0.5){$('stat').innerHTML='<span class="bad">至少给 2 个路点、总长 >0.5m</span>';render();return;}
+  var L=num('L',3),base=clamp(num('base',15),1,100),K=num('gain',1.2);
+  var turn=num('turn',60),dtms=num('dt',250),vmax=num('vmax',0.8);
+  var slow=num('slow',1.5),cap=clamp(num('cap',800),50,5000);
+  var dt=dtms/1000, t=0, guard=0;
+  var pos={x:pts[0].x,y:pts[0].y};
+  var f=g.segs[0];
+  var heading=Math.atan2(f.b.y-f.a.y,f.b.x-f.a.x);
+  frames.push({t:0,line:'$N,1'});
+  while(guard++<cap){
+    var cl=closest(g,pos), remain=g.total-cl.s;
+    if(remain<0.4){frames.push({t:t,line:'$N,0'});break;}
+    var look=atArc(g,cl.s+L);
+    var bearing=Math.atan2(look.y-pos.y,look.x-pos.x);
+    var e=norm(bearing-heading)*180/Math.PI;
+    var yaw=clamp(K*e,-100,100);
+    var duty=base;
+    if(slow>0&&remain<slow) duty=Math.max(5,Math.round(base*remain/slow));
+    frames.push({t:t,line:'$B,'+duty});
+    frames.push({t:t,line:yframe(yaw)});
+    track.push({x:pos.x,y:pos.y,h:heading,look:look});
+    heading+=(yaw/100)*turn*Math.PI/180*dt;
+    var v=(duty/100)*vmax*dt;
+    pos.x+=Math.cos(heading)*v; pos.y+=Math.sin(heading)*v;
+    t+=dtms;
+  }
+  if(guard>=cap) frames.push({t:t,line:'$N,0'});
+  var beats=(frames.length-2)/2;
+  $('stat').innerHTML='<span class="ok">总长 '+g.total.toFixed(2)+'m → '+Math.round(beats)+' 拍 / '+(t/1000).toFixed(1)+'s</span>'+(guard>=cap?' <span class="bad">已达拍数上限，检查前视距/速度</span>':'');
+  render();
+}
+
+/* 把帧序列压成「一拍一帧」：同一时刻的 $B/$Y 合成一行 $B,15$Y,+035（杖侧 parseBLE 按 $ 逐个解析，支持连发） */
+function compact(fr){
+  var out=[], map={}, order=[], i;
+  for(i=0;i<fr.length;i++){
+    var ln=fr[i].line;
+    if(ln==='$N,1'||ln==='$N,0'){ out.push({t:fr[i].t,line:ln}); continue; }
+    var k=fr[i].t;
+    if(!map[k]){ map[k]={t:k,line:''}; order.push(k); out.push(map[k]); }
+    map[k].line+=ln;
+  }
+  return out;
+}
+
+/* ASCII/UTF-8 字节 → 空格分隔的两位大写 HEX */
+function toHex(str){
+  var b=[],i,c;
+  for(i=0;i<str.length;i++){
+    c=str.charCodeAt(i);
+    if(c<128) b.push(c);                     /* 指令帧全是 ASCII */
+    else { var u=encodeURIComponent(str.charAt(i));
+           for(var q=1;q<u.length;q+=3) b.push(parseInt(u.substr(q,2),16)); }
+  }
+  var o=[];
+  for(i=0;i<b.length;i++) o.push(('0'+b[i].toString(16).toUpperCase()).slice(-2));
+  return o.join(' ');
+}
+var lastLines=[];          /* 原始 Text 帧（不含时间前缀），导出/统计都基于它 */
+
+function render(){
+  var i, rows, a=[];
+  var cmp=$('compactMode')?$('compactMode').checked:true;
+  if(mode==='R'){
+    rows=cmp?compact(frames):frames;
+    for(i=0;i<rows.length;i++) a.push(rows[i].line);
+  }else{
+    a.push('$N,1');
+    for(i=0;i<pts.length;i++) a.push('$W,'+fmt(pts[i].x)+','+fmt(pts[i].y));
+    a.push('$N,0');
+  }
+  lastLines=a;
+  var hexTxt='';
+  for(i=0;i<a.length;i++) hexTxt+=toHex(a[i])+'\n';
+  $('out').value=hexTxt;                 /* 文本框只放纯 HEX，可直接粘 Hex 发送框 */
+
+  var over=[], mx=0;
+  for(i=0;i<a.length;i++){ mx=Math.max(mx,a[i].length); if(a[i].length>20) over.push(a[i]); }
+  var info=a.length+' 帧（HEX 输出）；单帧原始最长 '+mx+' 字节'+(over.length?' <span class="warn">超 20 字节：'+over.slice(0,3).join(' / ')+'（④ 直连会拆成完整帧 / 瘦身）</span>':' <span class="ok">≤20 字节，符合 BLE 单包</span>');
+  if(mode==='R'&&cmp){
+    var beats=0;
+    for(i=0;i<rows.length;i++) if(rows[i].line.indexOf('$B,')===0) beats++;
+    info+=' <span class="ok">紧凑模式：'+beats+' 拍 / '+beats+' 帧（一拍一帧）</span>';
+  }
+  $('check').innerHTML=info;
+}
+
+/* ---- 分段距离 ---- */
+function segInfo(){
+  var h='',g=geom(pts);
+  for(var i=0;i<g.segs.length;i++){
+    h+='<div>'+i+'→'+(i+1)+' <b>'+g.segs[i].len.toFixed(2)+'m</b></div>';
+  }
+  if(!g.segs.length) h='<div>暂无有效段</div>';
+  $('segs').innerHTML=h;
+}
+
+/* ---- canvas ---- */
+var cv=$('cv'),ctx=cv.getContext('2d');
+function fit(){
+  var p=pts.length?pts:[{x:0,y:0}];
+  var xs=p.map(function(q){return q.x}),ys=p.map(function(q){return q.y});
+  var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs);
+  var y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+  var mx=Math.max(0.5,(x1-x0)*0.2),my=Math.max(0.5,(y1-y0)*0.2);
+  x0-=mx;x1+=mx;y0-=my;y1+=my;
+  var W=cv.clientWidth,H=cv.clientHeight,pad=14;
+  var k=Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0));
+  view={k:k,cx:(x0+x1)/2,cy:(y0+y1)/2,W:W,H:H};
+}
+function T(p){return {x:view.W/2+(p.x-view.cx)*view.k,y:view.H/2-(p.y-view.cy)*view.k}}
+function I(px,py){return {x:(px-view.W/2)/view.k+view.cx,y:-(py-view.H/2)/view.k+view.cy}}
+function draw(){
+  var dpr=window.devicePixelRatio||1;
+  cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,view.W,view.H);
+  ctx.strokeStyle='#1b2a44';ctx.lineWidth=1;
+  var step=1*view.k; if(step<12) step=5*view.k;
+  if(step>12){
+    for(var x=view.W/2%step;x<view.W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,view.H);ctx.stroke();}
+    for(var y=view.H/2%step;y<view.H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(view.W,y);ctx.stroke();}
+  }
+  var g=geom(pts);
+  if(pts.length>1){
+    ctx.strokeStyle='#4b8fd6';ctx.lineWidth=2;ctx.beginPath();
+    for(var i=0;i<pts.length;i++){var q=T(pts[i]);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}
+    ctx.stroke();
+  }
+  /* 每段中点标距离 */
+  ctx.font='11px ui-monospace,Menlo,monospace';ctx.textAlign='center';
+  for(var s=0;s<g.segs.length;s++){
+    var m=T({x:(g.segs[s].a.x+g.segs[s].b.x)/2,y:(g.segs[s].a.y+g.segs[s].b.y)/2});
+    var lab=g.segs[s].len.toFixed(2)+'m',w=ctx.measureText(lab).width;
+    ctx.fillStyle='rgba(11,17,32,.85)';ctx.fillRect(m.x-w/2-3,m.y-16,w+6,14);
+    ctx.fillStyle='#ffd48a';ctx.fillText(lab,m.x,m.y-5);
+  }
+  ctx.textAlign='left';
+  if(track.length){
+    ctx.strokeStyle='#7ee2a8';ctx.lineWidth=1.5;ctx.beginPath();
+    for(var j=0;j<track.length;j++){var r=T(track[j]);j?ctx.lineTo(r.x,r.y):ctx.moveTo(r.x,r.y);}
+    ctx.stroke();
+    var last=track[track.length-1],tl=T(last),lk=T(last.look);
+    ctx.strokeStyle='#ffd48a';ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(tl.x,tl.y);ctx.lineTo(lk.x,lk.y);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ffd48a';ctx.beginPath();ctx.arc(lk.x,lk.y,3,0,6.283);ctx.fill();
+    ctx.fillStyle='#7ee2a8';ctx.beginPath();ctx.arc(tl.x,tl.y,4,0,6.283);ctx.fill();
+  }
+  for(var n=0;n<pts.length;n++){
+    var c=T(pts[n]);ctx.fillStyle=n===0?'#7ee2a8':'#ff9b9b';
+    ctx.beginPath();ctx.arc(c.x,c.y,(drag&&drag.idx===n)||n===sel?7:5,0,6.283);ctx.fill();
+    if((drag&&drag.idx===n)||n===sel){ctx.strokeStyle=n===sel?'#ffe066':'#fff';ctx.lineWidth=2;ctx.stroke();}
+    ctx.fillStyle=n===sel?'#ffe066':'#9fb2cf';ctx.font='11px sans-serif';ctx.fillText(String(n),c.x+7,c.y-6);
+  }
+}
+
+/* 一次刷新：可指定不重算视图（拖动时保持坐标系稳定） */
+function refresh(keepView){
+  pts=parse();
+  if(sel>=pts.length) sel=-1;
+  if(!keepView||!view) fit();
+  generate();
+  segInfo();
+  renderNodes();
+  draw();
+}
+/* ---- 节点列表 / 删除 ---- */
+function renderNodes(){
+  var h='';
+  for(var i=0;i<pts.length;i++){
+    h+='<span class="nodechip'+(i===sel?' on':'')+'">'+i+' <b>'+fmt(pts[i].x)+','+fmt(pts[i].y)+'</b>'
+      +'<button data-i="'+i+'" title="删除节点 '+i+'">×</button></span>';
+  }
+  if(!h) h='<span class="hint">暂无节点，点画布空白处追加。</span>';
+  $('nodes').innerHTML=h;
+}
+function delPoint(idx){
+  if(idx<0||idx>=pts.length)return;
+  var map=typeof wpMap!=='undefined'?wpMap[idx]:null;
+  if(map&&map.si>=0&&typeof suppressed!=='undefined')suppressed[map.si]=1;
+  if(typeof wpMap!=='undefined')wpMap.splice(idx,1);
+  var lines=$('wps').value.split('\n');
+  lines.splice(pts[idx].line,1);
+  $('wps').value=lines.join('\n');
+  if(sel===idx)sel=-1; else if(sel>idx)sel--;
+  refresh(true);
+  if(typeof drawPre==='function')drawPre();
+}
+
+/* ---- 拖动 / 追加 ---- */
+function evPos(e){var r=cv.getBoundingClientRect();return {px:e.clientX-r.left,py:e.clientY-r.top}}
+function hit(px,py){
+  var best=-1,bd=18*18;
+  for(var i=0;i<pts.length;i++){
+    var c=T(pts[i]),d=(c.x-px)*(c.x-px)+(c.y-py)*(c.y-py);
+    if(d<bd){bd=d;best=i;}
+  }
+  return best;
+}
+cv.addEventListener('pointerdown',function(e){
+  var q=evPos(e),idx=hit(q.px,q.py);
+  if(idx>=0&&$('delMode').checked){delPoint(idx);return;}
+  sel=idx;
+  drag={idx:idx,sx:q.px,sy:q.py,moved:false};
+  cv.setPointerCapture(e.pointerId);
+  renderNodes();draw();
+});
+cv.addEventListener('pointermove',function(e){
+  if(!drag) return;
+  var q=evPos(e);
+  if(Math.abs(q.px-drag.sx)>3||Math.abs(q.py-drag.sy)>3) drag.moved=true;
+  if(drag.idx<0||!drag.moved) return;
+  var p=I(q.px,q.py);
+  p.x=Math.round(p.x*10)/10; p.y=Math.round(p.y*10)/10;
+  var lines=$('wps').value.split('\n');
+  lines[pts[drag.idx].line]=fmt(p.x)+','+fmt(p.y);
+  $('wps').value=lines.join('\n');
+  pts[drag.idx].x=p.x; pts[drag.idx].y=p.y;
+  if(typeof wpMap!=='undefined'&&wpMap[drag.idx])wpMap[drag.idx].moved=true;
+  generate(); segInfo(); renderNodes(); draw();
+});
+cv.addEventListener('pointerup',function(e){
+  if(!drag) return;
+  var q=evPos(e);
+  if(!drag.moved&&drag.idx<0){
+    var p=I(q.px,q.py);
+    p.x=Math.round(p.x*10)/10; p.y=Math.round(p.y*10)/10;
+    var s=$('wps').value.replace(/\s*$/,'');
+    $('wps').value=(s?s+'\n':'')+fmt(p.x)+','+fmt(p.y);
+    if(typeof wpMap!=='undefined')wpMap.push(null);
+    refresh(true);
+    if(typeof drawPre==='function')drawPre();
+  }else{
+    refresh(true);
+  }
+  drag=null;
+});
+cv.addEventListener('pointercancel',function(){drag=null;refresh(true)});
+
+
+/* ================= 截图识别模块 ================= */
+var icv=$('icv'), ictx=icv.getContext('2d');
+var work=null, workW=0, workH=0;          // 缩放后的 ImageData
+var seedRGB=null, refPts=[], simp=[], skel=null, refPx=0;
+/* 当前 ① 路点 ↔ 原图像素 的映射；suppressed 记住你在原图删过的识别节点 */
+var wpMap=[], suppressed={}, recPM=0, recX0=0, recY0=0;
+var recT=null;
+function autoRec(){
+  if(!$('autorec').checked||!work)return;
+  clearTimeout(recT);recT=setTimeout(recognize,350);
+}
+
+function loadImg(file){
+  var fr=new FileReader();
+  fr.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var ms=760, k=Math.min(1,ms/Math.max(im.width,im.height));
+      workW=Math.max(1,Math.round(im.width*k));workH=Math.max(1,Math.round(im.height*k));
+      icv.width=workW;icv.height=workH;
+      ictx.drawImage(im,0,0,workW,workH);
+      work=ictx.getImageData(0,0,workW,workH);
+      /* 换图：保留已定比例尺，清掉上一张图的识别/删除状态 */
+      if(!(num('pxm',NaN)>0)&&refPx>0) $('pxm').value=(refPx/num('refM',10)).toFixed(3);
+      var keepPM=num('pxm',NaN)>0;
+      refPts=[];simp=[];skel=null;refPx=0;
+      wpMap=[];suppressed={};recPM=0;
+      lensHide();$('seedTxt').textContent='当前样本色：自动 / 未取色';
+      if($('itool').value==='seed')showIcon();else hideIcon();
+      $('istat').innerHTML='<span class="ok">已载入 '+workW+'×'+workH+'px</span> — '
+        +(keepPM?'比例尺 '+keepPM.toFixed(2)+' px/m，':'暂用临时比例，')+'立即识别中…';
+      drawPre();
+      /* 插入图片就立刻出结果，不等定比例、不用先清空 ① */
+      setTimeout(recognize,0);
+    };
+    im.src=fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+$('ifile').addEventListener('change',function(){if(this.files&&this.files[0])loadImg(this.files[0])});
+
+function ipos(e){
+  var r=icv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*workW/r.width,y:(e.clientY-r.top)*workH/r.height};
+}
+var idrag=null;
+/* ---- 放大镜取色（抓柄拖动） ---- */
+var LN=13, LC=10, LH=(LN-1)/2;
+function pixAt(x,y){
+  x=Math.max(0,Math.min(workW-1,Math.round(x)));
+  y=Math.max(0,Math.min(workH-1,Math.round(y)));
+  var i=(y*workW+x)*4,d=work.data;
+  return [d[i],d[i+1],d[i+2]];
+}
+function rgbStr(c){return 'rgb('+c[0]+','+c[1]+','+c[2]+')'}
+function colorful(c){return Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2])>=28}
+function lensHide(){$('obsBox').classList.remove('on')}
+function lensShowBox(){$('obsBox').classList.add('on')}
+function iconXY(){var o=$('lensIcon');return {x:o.offsetLeft+19,y:o.offsetTop+19}}
+function wrapQ(){
+  var r=$('icv').getBoundingClientRect(),wr=$('iwrap').getBoundingClientRect();
+  var w=iconXY(),dx=r.left-wr.left,dy=r.top-wr.top;
+  return {x:(w.x-dx)*workW/r.width,y:(w.y-dy)*workH/r.height};
+}
+function lensShow(q,w){
+  if(!work)return;
+  lensShowBox();
+  var c0=pixAt(q.x,q.y),lc=$('lcv'),lx=lc.getContext('2d');
+  lc.width=LN*LC;lc.height=LN*LC;
+  var cx=Math.round(q.x),cy=Math.round(q.y);
+  for(var j=-LH;j<=LH;j++)for(var i=-LH;i<=LH;i++){
+    lx.fillStyle=rgbStr(pixAt(cx+i,cy+j));
+    lx.fillRect((i+LH)*LC,(j+LH)*LC,LC,LC);
+  }
+  lx.strokeStyle='#fff';lx.lineWidth=2;lx.strokeRect(LH*LC+1,LH*LC+1,LC-2,LC-2);
+  $('obsSw').style.background=rgbStr(c0);
+  /* 滑过白/灰背景不污染样本色，也不触发误识别 */
+  if(!colorful(c0)){
+    $('lensRGB').textContent=rgbStr(c0)+' · 无彩色';
+    $('obsTip').innerHTML='当前是无彩色背景，不取样<br>把放大镜拖到路线颜色上再松手';
+    return;
+  }
+  $('lensRGB').textContent=rgbStr(c0)+' · 松手确认';
+  $('obsTip').innerHTML='抓黄色小柄拖动定位 · 松手确认<br>白/灰背景不取样；此框在图片外，不遮挡原图';
+  /* 滑动即试色：防抖自动识别，停在哪条线上就预览哪条 */
+  seedRGB=c0;$('imode').value='seed';
+  $('seedSw').style.background=rgbStr(c0);
+  $('seedTxt').textContent='当前样本色 '+rgbStr(c0);
+  autoRec();
+}
+function lensCommit(q){
+  var c0=pixAt(q.x,q.y);
+  lensShowBox();
+  $('obsSw').style.background=rgbStr(c0);
+  $('lensRGB').textContent=rgbStr(c0);
+  if(!colorful(c0)){
+    $('obsTip').innerHTML='<b style="color:#ff9b9b">无彩色背景，未取样</b><br>保留上次样本色，抓黄色小柄拖到线上再松手';
+    $('istat').innerHTML='<span class="bad">' + rgbStr(c0) + ' 是无彩色背景</span> — 保留上次样本色 '+(seedRGB?rgbStr(seedRGB):'自动')+'，抓黄色小柄拖到线上再松手。';
+    return;
+  }
+  seedRGB=c0;$('imode').value='seed';
+  $('seedSw').style.background=rgbStr(c0);
+  $('seedTxt').textContent='当前样本色 '+rgbStr(c0)+'（已确认）';
+  $('lensRGB').textContent=rgbStr(c0)+' · 已确认';
+  $('obsTip').innerHTML='<b style="color:#7ee2a8">已按此颜色识别</b><br>可继续抓柄换色，或切回其他工具';
+  $('istat').innerHTML='<span class="ok">取色 '+rgbStr(c0)+'</span> — 正在按此颜色识别…';
+  recognize();
+}
+/* ---- 可拖动的放大镜图标 ---- */
+var lic=$('lensIcon'), lhd=$('lensHandle'), lid=null;
+function placeIcon(x,y){
+  var wr=$('iwrap').getBoundingClientRect();
+  x=Math.max(0,Math.min(wr.width-38-26,x));y=Math.max(0,Math.min(wr.height-38,y));
+  lic.style.left=x+'px';lic.style.top=y+'px';
+}
+function showIcon(){
+  var wr=$('iwrap').getBoundingClientRect();
+  if(!lic.style.left){lic.style.left=(wr.width-82)+'px';lic.style.top='12px';}
+  lic.style.display='block';$('iconbar').classList.add('on');lensShowBox();
+  $('obsTip').innerHTML='抓黄色小柄拖动定位 · 松手确认<br>白/灰背景不取样；此框在图片外，不遮挡原图';
+}
+function hideIcon(){
+  lic.style.display='none';lic.classList.remove('on');lhd.classList.remove('on');$('iconbar').classList.remove('on');lensHide();lid=null;
+}
+lhd.addEventListener('pointerdown',function(e){
+  e.preventDefault();e.stopPropagation();
+  lid={sx:e.clientX,sy:e.clientY,ox:lic.offsetLeft,oy:lic.offsetTop};
+  lhd.setPointerCapture(e.pointerId);lic.classList.add('on');lhd.classList.add('on');
+  lensShow(wrapQ(),iconXY());
+});
+lhd.addEventListener('pointermove',function(e){
+  if(!lid)return;
+  placeIcon(lid.ox+(e.clientX-lid.sx),lid.oy+(e.clientY-lid.sy));
+  lensShow(wrapQ(),iconXY());
+});
+lhd.addEventListener('pointerup',function(e){
+  if(!lid)return;lid=null;lic.classList.remove('on');lhd.classList.remove('on');
+  lensCommit(wrapQ());
+});
+lhd.addEventListener('pointercancel',function(){lid=null;lic.classList.remove('on');lhd.classList.remove('on');$('obsTip').innerHTML='拖动已取消，可继续抓柄定位<br>此框在图片外，不遮挡原图'});
+$('itool').addEventListener('change',function(){
+  if(this.value==='seed')showIcon();else hideIcon();
+});
+function prePix(i,p){
+  var m=(typeof wpMap!=='undefined')?wpMap[i]:null;
+  if(m&&!m.moved)return {x:m.px,y:m.py};
+  if(recPM>0)return {x:recX0+p.x*recPM,y:recY0-p.y*recPM};
+  return null;
+}
+function hitNode(q){
+  var cur=parse(),best=-1,bd=14*14;
+  for(var i=0;i<cur.length;i++){
+    var P=prePix(i,cur[i]);if(!P)continue;
+    var d=(P.x-q.x)*(P.x-q.x)+(P.y-q.y)*(P.y-q.y);
+    if(d<bd){bd=d;best=i;}
+  }
+  return best;
+}
+function dist2(p,a,b){return perp(p,a,b);}
+function hitPt(q,p){return Math.hypot(q.x-p.x,q.y-p.y)<=11;}
+function refStatus(){
+  if(refPts.length!==2)return;
+  var m=num('refM',10),pm=refPx/m;
+  $('istat').innerHTML='<span class="ok">① ('+refPts[0].x.toFixed(0)+','+refPts[0].y.toFixed(0)+') → ② ('+refPts[1].x.toFixed(0)+','+refPts[1].y.toFixed(0)+')</span>'
+    +'　'+refPx.toFixed(1)+'px = '+m+'m → '+pm.toFixed(2)+' px/m';
+}
+icv.addEventListener('pointerdown',function(e){
+  if(!work)return;var q=ipos(e);
+  var tool=$('itool').value;
+  if($('preDel').checked&&tool!=='none'){
+    var ni=hitNode(q);
+    if(ni>=0){sel=ni;if(typeof delPoint==='function')delPoint(ni);else{renderNodes();draw();}return;}
+  }
+  if(tool==='seed'){
+    var r0=$('icv').getBoundingClientRect(),wr0=$('iwrap').getBoundingClientRect();
+    placeIcon((e.clientX-r0.left)+(r0.left-wr0.left)-19,(e.clientY-r0.top)+(r0.top-wr0.top)-19);
+    lensShow(wrapQ(),iconXY());
+    lensCommit(wrapQ());
+    return;
+  }
+  if(tool==='ref'&&$('refOn').checked){
+    if(refPts.length===2){
+      if(hitPt(q,refPts[0])){idrag={kind:'a',s:q,o:[refPts[0],refPts[1]],moved:false};icv.setPointerCapture(e.pointerId);return;}
+      if(hitPt(q,refPts[1])){idrag={kind:'b',s:q,o:[refPts[0],refPts[1]],moved:false};icv.setPointerCapture(e.pointerId);return;}
+      if(dist2(q,refPts[0],refPts[1])<=10){idrag={kind:'move',s:q,o:[refPts[0],refPts[1]],moved:false};icv.setPointerCapture(e.pointerId);return;}
+    }
+    idrag={kind:'new',s:q,a:q,b:q,moved:false};icv.setPointerCapture(e.pointerId);
+  }
+});
+icv.addEventListener('pointermove',function(e){
+  if(!idrag)return;var q=ipos(e),dx=q.x-idrag.s.x,dy=q.y-idrag.s.y;
+  if(Math.abs(dx)>3||Math.abs(dy)>3)idrag.moved=true;
+  if(idrag.kind==='new'){idrag.b=q;refPts=[idrag.a,idrag.b];}
+  else{
+    var a={x:idrag.o[0].x,y:idrag.o[0].y},b={x:idrag.o[1].x,y:idrag.o[1].y};
+    if(idrag.kind==='a'){a.x+=dx;a.y+=dy;}
+    else if(idrag.kind==='b'){b.x+=dx;b.y+=dy;}
+    else{a.x+=dx;a.y+=dy;b.x+=dx;b.y+=dy;}
+    refPts=[a,b];
+  }
+  refPx=Math.hypot(refPts[1].x-refPts[0].x,refPts[1].y-refPts[0].y);
+  drawPre();
+});
+icv.addEventListener('pointerup',function(e){
+  if(!idrag)return;
+  if(idrag.moved){refStatus();autoRec();}
+  idrag=null;drawPre();
+});
+icv.addEventListener('pointercancel',function(){idrag=null});
+$('refOn').addEventListener('change',function(){drawPre()});
+$('preDel').addEventListener('change',function(){drawPre()});
+
+$('refM').addEventListener('input',function(){if(refPts.length===2){refStatus();drawPre();}autoRec();});
+
+function hue(r,g,b){
+  var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  if(!d)return -1;
+  var h=mx===r?((g-b)/d)%6:(mx===g?(b-r)/d+2:(r-g)/d+4);
+  h*=60;if(h<0)h+=360;return h;
+}
+function pickSeed(d){
+  var md=$('imode').value;
+  if(md==='seed')return seedRGB;
+  if(md==='blue')return [40,120,230];
+  if(md==='green')return [40,190,90];
+  if(md==='red')return [230,60,60];
+  var hist=new Array(36).fill(0),sr=new Array(36).fill(0),sg=new Array(36).fill(0),sb=new Array(36).fill(0);
+  for(var i=0;i<d.length;i+=4){
+    var r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    if(mx<90||mx-mn<55)continue;
+    var h=hue(r,g,b);if(h<0)continue;
+    var k=Math.floor(h/10)%36;hist[k]++;sr[k]+=r;sg[k]+=g;sb[k]+=b;
+  }
+  var bi=0;for(var k2=1;k2<36;k2++)if(hist[k2]>hist[bi])bi=k2;
+  if(hist[bi]<30)return null;
+  return [sr[bi]/hist[bi],sg[bi]/hist[bi],sb[bi]/hist[bi]];
+}
+function buildMask(){
+  var d=work.data,tol=num('itol',70),t2=tol*tol,sd=pickSeed(d);
+  if(!sd)return null;
+  var m=new Uint8Array(workW*workH);
+  for(var i=0,p=0;i<d.length;i+=4,p++){
+    var r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+    if(mx-mn<28)continue;
+    var dr=r-sd[0],dg=g-sd[1],db=b-sd[2];
+    if(dr*dr+dg*dg+db*db<t2)m[p]=1;
+  }
+  if($('idilate').checked){
+    var t=new Uint8Array(m.length);
+    for(var y=1;y<workH-1;y++)for(var x=1;x<workW-1;x++){
+      var q=y*workW+x,v=0;
+      for(var dy=-1;dy<=1&&!v;dy++)for(var dx=-1;dx<=1;dx++)if(m[q+dy*workW+dx]){v=1;break;}
+      t[q]=v;
+    }
+    m=t;
+  }
+  return {m:m,seed:sd};
+}
+function thin(m,w,h){
+  var changed=true,it=0,mark=[];
+  while(changed&&it++<45){
+    changed=false;
+    for(var st=0;st<2;st++){
+      mark.length=0;
+      for(var y=1;y<h-1;y++)for(var x=1;x<w-1;x++){
+        var i=y*w+x;if(!m[i])continue;
+        var p2=m[i-w],p3=m[i-w+1],p4=m[i+1],p5=m[i+w+1],p6=m[i+w],p7=m[i+w-1],p8=m[i-1],p9=m[i-w-1];
+        var nb=p2+p3+p4+p5+p6+p7+p8+p9;
+        if(nb<2||nb>6)continue;
+        var a=[p2,p3,p4,p5,p6,p7,p8,p9,p2],ap=0;
+        for(var k=0;k<8;k++)if(a[k]===0&&a[k+1]===1)ap++;
+        if(ap!==1)continue;
+        if(st===0){if(p2*p4*p6||p4*p6*p8)continue;}
+        else{if(p2*p4*p8||p2*p6*p8)continue;}
+        mark.push(i);
+      }
+      if(mark.length){changed=true;for(var j=0;j<mark.length;j++)m[mark[j]]=0;}
+    }
+  }
+  return m;
+}
+function largestComp(m,w,h){
+  var seen=new Uint8Array(w*h),best=[],q=[];
+  for(var i=0;i<w*h;i++){
+    if(!m[i]||seen[i])continue;
+    var c=[];q.length=0;q.push(i);seen[i]=1;
+    while(q.length){
+      var cur=q.pop();c.push(cur);var x=cur%w,y=(cur/w)|0;
+      for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
+        if(!dx&&!dy)continue;var nx=x+dx,ny=y+dy;
+        if(nx<0||ny<0||nx>=w||ny>=h)continue;
+        var j=ny*w+nx;if(m[j]&&!seen[j]){seen[j]=1;q.push(j);}
+      }
+    }
+    if(c.length>best.length)best=c;
+  }
+  var s=new Uint8Array(w*h);for(var k=0;k<best.length;k++)s[best[k]]=1;
+  return {set:s,list:best};
+}
+function nbrs(c,w,h,set){
+  var x=c%w,y=(c/w)|0,o=[];
+  for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;var nx=x+dx,ny=y+dy;
+    if(nx<0||ny<0||nx>=w||ny>=h)continue;
+    var j=ny*w+nx;if(set[j])o.push(j);
+  }return o;
+}
+function bfs(st,set,w,h){
+  var dist=new Int32Array(w*h).fill(-1),q=[st];dist[st]=0;
+  for(var k=0;k<q.length;k++){
+    var c=q[k],ns=nbrs(c,w,h,set);
+    for(var j=0;j<ns.length;j++)if(dist[ns[j]]<0){dist[ns[j]]=dist[c]+1;q.push(ns[j]);}
+  }
+  return dist;
+}
+function chainOf(comp,w,h){
+  var L=comp.list,set=comp.set,eps=[];
+  for(var i=0;i<L.length;i++)if(nbrs(L[i],w,h,set).length===1)eps.push(L[i]);
+  var A=eps.length?eps[0]:L[0];
+  var d1=bfs(A,set,w,h),far=A,md=-1;
+  for(var i2=0;i2<L.length;i2++)if(d1[L[i2]]>md){md=d1[L[i2]];far=L[i2];}
+  var d2=bfs(far,set,w,h),B=far,md2=-1;
+  for(var i3=0;i3<L.length;i3++)if(d2[L[i3]]>md2){md2=d2[L[i3]];B=L[i3];}
+  var ch=[B],cur=B,g=0,lim=w*h*2;
+  while(cur!==far&&g++<lim){
+    var ns=nbrs(cur,w,h,set),nx=-1;
+    for(var j2=0;j2<ns.length;j2++)if(d2[ns[j2]]===d2[cur]-1){nx=ns[j2];break;}
+    if(nx<0)break;ch.push(nx);cur=nx;
+  }
+  return ch.map(function(c){return {x:c%w,y:(c/w)|0};});
+}
+function perp(p,a,b){
+  var dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;
+  if(l<1e-9)return Math.sqrt((p.x-a.x)**2+(p.y-a.y)**2);
+  var u=((p.x-a.x)*dx+(p.y-a.y)*dy)/l;u=u<0?0:(u>1?1:u);
+  return Math.sqrt((p.x-a.x-u*dx)**2+(p.y-a.y-u*dy)**2);
+}
+function rdp(P,e){
+  if(P.length<3)return P;
+  var a=P[0],b=P[P.length-1],mi=0,md=-1;
+  for(var i=1;i<P.length-1;i++){var d=perp(P[i],a,b);if(d>md){md=d;mi=i;}}
+  if(md>e){var L=rdp(P.slice(0,mi+1),e),R=rdp(P.slice(mi),e);return L.slice(0,-1).concat(R);}
+  return [a,b];
+}
+function recognize(){
+  if(!work){$('istat').innerHTML='<span class="bad">先选一张截图</span>';return;}
+  $('istat').innerHTML='识别中…';
+  setTimeout(function(){
+    var b=buildMask();
+    if(!b){$('istat').innerHTML='<span class="bad">没找到显著的有色线</span> — 把「画布工具」切到抓柄拖放大镜取色，抓黄色小柄对准路线再松手。';return;}
+    var cnt=0;for(var i0=0;i0<b.m.length;i0++)cnt+=b.m[i0];
+    if(cnt<20){$('istat').innerHTML='<span class="bad">色块太少('+cnt+'px)</span> — 调大颜色容差或用放大镜重取色。';return;}
+    thin(b.m,workW,workH);
+    var comp=largestComp(b.m,workW,workH);
+    if(comp.list.length<10){$('istat').innerHTML='<span class="bad">骨架太短</span>';return;}
+    var ch=chainOf(comp,workW,workH);
+    simp=rdp(ch,num('ieps',6));
+    if(simp.length<2){$('istat').innerHTML='<span class="bad">简化后不足 2 个点</span>';return;}
+    var pm=num('pxm',NaN),tempPM=false;
+    if(!(pm>0)){pm=refPx/num('refM',10);}
+    if(!(pm>0)){pm=20;tempPM=true;}        /* 比例还没定也先出结果，不再卡住不更新 */
+    recPM=pm;recX0=simp[0].x;recY0=simp[0].y;
+    var x0=simp[0].x,y0=simp[0].y,arr=[],newMap=[],kept=0;
+    for(var k=0;k<simp.length;k++){
+      if(suppressed[k])continue;            /* 原图删掉的节点不复活 */
+      arr.push(fmt((simp[k].x-x0)/pm)+','+fmt(-(simp[k].y-y0)/pm));
+      newMap.push({si:k,px:simp[k].x,py:simp[k].y,moved:false});
+      kept++;
+    }
+    if(kept<2){$('istat').innerHTML='<span class="bad">删得只剩 '+kept+' 个节点</span> — 至少留 2 个。';return;}
+    var ow=$('overwrite').checked,how;
+    if(ow){
+      $('wps').value=arr.join('\n');sel=-1;wpMap=newMap;
+      how='<span class="ok">已写入 ①</span>';
+    }else{
+      var cur=$('wps').value.replace(/\s*$/,'');
+      $('wps').value=(cur?cur+'\n':'')+'# 截图识别追加\n'+arr.join('\n');
+      var pad=parse().length-arr.length;
+      wpMap=[];for(var q=0;q<pad;q++)wpMap.push(null);
+      wpMap=wpMap.concat(newMap);
+      how='<span class="ok">已追加到 ① 末尾</span>（可用节点删除修掉多出的连线）';
+    }
+    var g=geom(parse());
+    $('istat').innerHTML='<span class="ok">识别 '+kept+' 个节点 / 骨架 '+comp.list.length+'px / '+pm.toFixed(2)+' px/m → 总长 '+g.total.toFixed(2)+'m</span> — '+how
+      +(tempPM?'　<span class="bad">临时 20 px/m，请拖 ①② 参考线或填 px/m 校准</span>':'')
+      +'，原图上点编号点可删除。';
+    drawPre();/* 识别 iOS 并给出提示 */
+(function(){
+  var isiOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(isiOS) $('iosTip').className='on';
+})();
+refresh(false);
+  },30);
+}
+['pxm','itol','ieps','imode','idilate'].forEach(function(id){
+  $(id).addEventListener('change',autoRec);
+  if(id==='itol'||id==='ieps'||id==='pxm') $(id).addEventListener('input',autoRec);
+});
+$('autorec').addEventListener('change',function(){if(this.checked)autoRec()});
+$('btnRec').addEventListener('click',recognize);
+
+function drawPre(){
+  if(!work)return;
+  ictx.putImageData(work,0,0);
+  /* 画的是「当前 ① 路点」在原图上的投影，删/拖都同步 */
+  var cur=parse(),pp=[];
+  for(var i=0;i<cur.length;i++)pp.push(prePix(i,cur[i]));
+  if(pp.length>1){
+    ictx.strokeStyle='#ff6b6b';ictx.lineWidth=2;ictx.beginPath();
+    for(var j=0;j<pp.length;j++)j?ictx.lineTo(pp[j].x,pp[j].y):ictx.moveTo(pp[j].x,pp[j].y);
+    ictx.stroke();
+  }
+  ictx.font='bold 11px sans-serif';ictx.textAlign='left';ictx.textBaseline='middle';
+  for(var k=0;k<pp.length;k++){
+    var P=pp[k];if(!P)continue;
+    var on=(typeof sel!=='undefined'&&sel===k),del=($('preDel')&&$('preDel').checked);
+    ictx.beginPath();ictx.arc(P.x,P.y,on?7:5.5,0,6.283);
+    ictx.fillStyle=on?'#ffe066':(del?'#ff9b9b':'#ffd48a');ictx.fill();
+    if(on){ictx.strokeStyle='#fff';ictx.lineWidth=2;ictx.stroke();}
+    ictx.fillStyle='#0b1120';ictx.font='bold 10px sans-serif';
+    ictx.textAlign='center';ictx.fillText(String(k),P.x,P.y+.5);
+    ictx.textAlign='left';ictx.font='bold 11px sans-serif';
+  }
+  if(refPts.length===2&&$('refOn').checked){
+    var A=refPts[0],B=refPts[1];
+    ictx.strokeStyle='rgba(0,0,0,.55)';ictx.lineWidth=6;ictx.beginPath();
+    ictx.moveTo(A.x,A.y);ictx.lineTo(B.x,B.y);ictx.stroke();
+    ictx.strokeStyle='#ffe066';ictx.lineWidth=3;ictx.beginPath();
+    ictx.moveTo(A.x,A.y);ictx.lineTo(B.x,B.y);ictx.stroke();
+    // 两个端点：可单独拖
+    [A,B].forEach(function(p,i){
+      ictx.beginPath();ictx.arc(p.x,p.y,8,0,6.283);
+      ictx.fillStyle='#1b2436';ictx.fill();
+      ictx.lineWidth=3;ictx.strokeStyle='#ffe066';ictx.stroke();
+      ictx.fillStyle='#ffe066';ictx.font='bold 11px sans-serif';ictx.textAlign='center';ictx.textBaseline='middle';
+      ictx.fillText(i===0?'①':'②',p.x,p.y+.5);
+    });
+    // 中点长度标签
+    var mx=(A.x+B.x)/2,my=(A.y+B.y)/2,txt=refPx.toFixed(0)+'px = '+num('refM',10)+'m';
+    ictx.font='bold 11px sans-serif';var tw=ictx.measureText(txt).width+10;
+    ictx.fillStyle='rgba(20,28,44,.85)';ictx.fillRect(mx-tw/2,my-20,tw,17);
+    ictx.fillStyle='#ffe066';ictx.textAlign='center';ictx.textBaseline='middle';ictx.fillText(txt,mx,my-11);
+  }
+}
+/* ============ 截图识别模块结束 ============ */
+
+/* ---- 控件：任何变化都自动重算 ---- */
+$('preset').addEventListener('change',function(){
+  var v=this.value,m={'line':'0,0\n0,5','L':'0,0\n3,0\n3,3','Z':'0,0\n3,0\n3,2.5\n0,2.5\n0,5','loop':'0,0\n4,0\n4,4\n0,4\n0,2\n2,2'};
+  if(m[v]){$('wps').value=m[v];refresh(false);}
+});
+$('nodes').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('button[data-i]'):null;
+  if(b)delPoint(parseInt(b.getAttribute('data-i'),10));
+});
+$('btnDelSel').addEventListener('click',function(){if(sel>=0)delPoint(sel);});
+$('delMode').addEventListener('change',function(){draw()});
+$('btnClear').addEventListener('click',function(){$('wps').value='';refresh(false)});
+$('btnFit').addEventListener('click',function(){refresh(false)});
+$('wps').addEventListener('input',function(){refresh(true)});
+['L','base','gain','turn','dt','vmax','slow','cap'].forEach(function(id){
+  $(id).addEventListener('input',function(){generate();draw()});
+});
+$('btnGen').addEventListener('click',function(){refresh(true)});
+$('tabR').addEventListener('click',function(){mode='R';this.className='on';$('tabW').className='';render()});
+$('tabW').addEventListener('click',function(){mode='W';this.className='on';$('tabR').className='';render()});
+$('withTime').addEventListener('change',render);
+if($('compactMode')) $('compactMode').addEventListener('change',render);
+if($('expMode')) $('expMode').addEventListener('change',render);
+
+/* 当前应导出的文本：按导出格式切换。时间轴前缀只在 lines 模式下有意义 */
+function exportText(){
+  var em=($('expMode')?$('expMode').value:'lines');
+  var ls=lastLines.slice();
+  var i, hx=[];
+  for(i=0;i<ls.length;i++) hx.push(toHex(ls[i]));
+  if(em==='lines') return hx.join('\n')+'\n';
+  if(em==='csv'){
+    var dt=num('dt',250),t=0,out=['t_ms,frame_hex'];
+    for(i=0;i<ls.length;i++){
+      if(ls[i]==='$N,1'){out.push('0,'+hx[i]);continue;}
+      out.push(t+','+hx[i]); t+=dt;
+    }
+    return out.join('\n');
+  }
+  if(em==='json'){
+    var dt2=num('dt',250),arr=[],tt=0;
+    for(i=0;i<ls.length;i++){
+      if(ls[i]==='$N,1'){arr.push({delay:0,data:hx[i]});continue;}
+      if(ls[i]==='$N,0'){arr.push({delay:dt2,data:hx[i]});continue;}
+      arr.push({delay:tt,data:hx[i]}); tt+=dt2;
+    }
+    return JSON.stringify({name:(mode==='R'?'HC08遥控帧_HEX':'HC08路点帧_HEX'),interval_ms:dt2,frames:arr},null,2);
+  }
+  return hx.join('\n')+'\n';
+}
+
+/* iOS Safari 专用复制：必须在用户手势内同步执行，且 readonly textarea 要临时解锁 */
+function iosCopy(txt){
+  var ta=$('out'), oldRo=ta.readOnly, oldVal=ta.value, ok=false;
+  ta.readOnly=false;
+  ta.style.webkitUserSelect='text';
+  ta.value=txt;
+  ta.focus();
+  try{ if(ta.setSelectionRange) ta.setSelectionRange(0,txt.length); }catch(e){}
+  try{ ok=document.execCommand('copy'); }catch(e){}
+  /* HTTPS / 安全上下文下再补一次异步 API，双保险；不覆盖同步结果 */
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{ navigator.clipboard.writeText(txt).then(function(){},function(){}); }catch(e){}
+  }
+  if(ok){ ta.value=oldVal; ta.readOnly=oldRo; }
+  return ok;   /* false 时 txt 留在文本框里，供长按全选手动拷贝 */
+}
+
+function toast(msg){
+  $('check').innerHTML='<span class="ok">'+msg+'</span> — '+$('check').innerHTML;
+}
+
+$('btnCopy').addEventListener('click',function(){
+  var txt=exportText();
+  var ok=iosCopy(txt);
+  if(ok){ toast('已复制 '+txt.split('\n').length+' 行'); render(); }
+  else { $('check').innerHTML='<span class="bad">自动复制被浏览器拦截：请长按上方文本框 → 全选 → 拷贝</span> — '+$('check').innerHTML; }
+});
+
+/* 复制下一帧：一帧一帧粘，彻底避免整串超 20 字节 */
+var copyIdx=0;
+$('btnCopy1').addEventListener('click',function(){
+  var ls=$('out').value.split('\n').filter(function(s){return s.trim();})
+        .map(function(s){return s.replace(/^\[\d+ms\]\s*/,'');});
+  if(!ls.length){toast('暂无帧');return;}
+  if(copyIdx>=ls.length) copyIdx=0;
+  var one=ls[copyIdx], ok=iosCopy(one);
+  $('check').innerHTML='<span class="'+(ok?'ok':'bad')+'">第 '+(copyIdx+1)+'/'+ls.length+' 帧 HEX '+(ok?'已复制':'请长按文本框全选拷贝')+'（粘到 Hex 发送框）：</span><b>'+one+'</b> — '+$('check').innerHTML;
+  copyIdx++;
+});
+
+$('btnDl').addEventListener('click',function(){
+  var em=($('expMode')?$('expMode').value:'lines');
+  var txt=exportText();
+  var ext=(em==='json')?'json':(em==='csv')?'csv':'txt';
+  var mime=(em==='json')?'application/json':(em==='csv')?'text/csv':'text/plain';
+  try{
+    var b=new Blob([txt],{type:mime+';charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=u;a.download='HC08_HEX_'+(mode==='R'?'remote':'route')+'.'+ext;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(u)},1000);
+    toast('已导出 .'+ext+'（iPhone 存到「文件」App → 下载项）');
+  }catch(e){
+    iosCopy(txt);
+    $('check').innerHTML='<span class="bad">下载不可用，已把内容放进文本框，请长按全选拷贝</span> — '+$('check').innerHTML;
+  }
+});
+window.addEventListener('resize',function(){if(view){fit();draw()}});
+
+/* 供「④ 直连发送」读取：生成器在大 IIFE 内，显式导出接口 */
+window.hc08HexFrames=function(){return lastLines.map(toHex)};
+window.hc08RawFrames=function(){return lastLines.slice()};
+window.hc08ToHex=toHex;
+
+refresh(false);
+/* 初始不预置任何「原始图」：给个空态提示，插入截图后立刻被识别结果覆盖 */
+(function(){
+  var c=$('icv'),x=c.getContext('2d');
+  c.width=760;c.height=260;
+  x.fillStyle='#7c90b0';x.font='14px sans-serif';x.textAlign='center';x.textBaseline='middle';
+  x.fillText('选一张截图 → 立即识别并写入 ①',380,130);
+})();
+})();
+
+/* ================= ④ 直连发送 / BLE 调试助手 ================= */
+(function(){
+var SVC='0000ffe0-0000-1000-8000-00805f9b34fb';
+var CHR='0000ffe1-0000-1000-8000-00805f9b34fb';
+var bleDev=null,bleCh=null,bleTimer=null,bleIdx=0,bleRxN=0,bleTxN=0;
+var bleQueue=[],blePacks=0;
+function E(id){return document.getElementById(id)}
+function pad(n){return (n<10?'0':'')+n}
+function tstamp(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+'.'+('00'+d.getMilliseconds()).slice(-3)}
+function blog(cls,tag,msg){
+  var d=document.createElement('div');d.className=cls;
+  d.textContent='['+tstamp()+'] '+tag+' '+msg;
+  var L=E('bleLog');L.appendChild(d);L.scrollTop=L.scrollHeight;
+  while(L.childNodes.length>400)L.removeChild(L.firstChild);
+}
+function bst(on,msg){E('bleSt').className=on?'on':'';E('bleSt').textContent=msg||(on?'已连接':'未连接')}
+function btip(html){var t=E('iosTip');if(t){t.innerHTML+='<br>'+html;t.className='on'}}
+function bhex(u8){var a=[];for(var i=0;i<u8.length;i++)a.push(('0'+u8[i].toString(16).toUpperCase()).slice(-2));return a.join(' ')}
+function btxt(u8){var s='';for(var i=0;i<u8.length;i++){var c=u8[i];s+=(c>=32&&c<127)?String.fromCharCode(c):'.'}return s}
+function bparse(s){
+  s=(s||'').replace(/0x/ig,'').replace(/[^0-9a-fA-F]/g,'');
+  if(!s)throw new Error('空的 Hex');
+  if(s.length%2)throw new Error('奇数个 Hex 字符');
+  var a=[];for(var i=0;i<s.length;i+=2)a.push(parseInt(s.substr(i,2),16));
+  return new Uint8Array(a);
+}
+function bframes(){
+  var m=(document.querySelector('input[name=bleSrc]:checked')||{}).value||'gen';
+  if(m==='gen')  return (window.hc08HexFrames?window.hc08HexFrames():[]);
+  if(m==='list') return E('bleList').value.split('\n').filter(function(s){return s.trim()});
+  return [E('bleHex').value];
+}
+function bsyncInfo(){
+  var f=window.hc08HexFrames?window.hc08HexFrames():[];
+  var raw=window.hc08RawFrames?window.hc08RawFrames():[];
+  var mx=0,over=0,packs=0,i;
+  for(i=0;i<raw.length;i++){
+    mx=Math.max(mx,raw[i].length);
+    if(raw[i].length>20)over++;
+    try{packs+=bpacks(f[i]||'',true).length}catch(e){packs++}
+  }
+  E('bleGenInfo').innerHTML='<b class="ok">'+f.length+' 帧 → 预计 '+packs+' 个完整帧包</b> · 单帧最长 '+mx+' 字节'+
+    (over?' <span class="warn">（'+over+' 帧超 20，将拆成完整小帧 / 瘦身）</span>':' <span class="ok">（全部 ≤20，一帧一包）</span>');
+}
+function bwrite(u8){
+  if(!bleCh)return Promise.reject(new Error('未连接'));
+  if(E('bleStrict')&&E('bleStrict').checked){if(u8.length>20)return Promise.reject(new Error('严格校验：包 '+u8.length+'B > 20B，已拒发'));if(u8[0]!==0x24)return Promise.reject(new Error('严格校验：包不以 $ 开头（半截帧），已拒发'))}
+  if(bleCh.writeValueWithoutResponse)return bleCh.writeValueWithoutResponse(u8).catch(function(){return bleCh.writeValueWithResponse(u8)});
+  return bleCh.writeValueWithResponse(u8);
+}
+/* 自动瘦身：逐步压缩 $W 数值的小数位，让整段变回 ≤20 字节的完整帧 */
+function bslim(line){
+  if(line.length<=20)return line;
+  var m=/^(\$[A-Za-z],)(.+)$/.exec(line);
+  if(!m)return null;
+  var vals=m[2].split(','),n,i,j,cand;
+  for(n=1;n>=0;n--){                 /* fmt 已是 2 位去尾零，往下试 1 / 0 位 */
+    var part=[];
+    for(j=0;j<vals.length;j++){
+      var v=parseFloat(vals[j]);
+      if(!isFinite(v))return null;
+      var t=v.toFixed(n);
+      while(t.charAt(t.length-1)==='0'&&t.indexOf('.')>=0)t=t.slice(0,-1);
+      if(t.charAt(t.length-1)==='.')t=t.slice(0,-1);
+      if(vals[j].charAt(0)==='+'&&v>=0)t='+'+t;
+      part.push(t);
+    }
+    cand=m[1]+part.join(',');
+    if(cand.length<=20)return cand;
+  }
+  return null;
+}
+function btxtOf(u8){var s='';for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);return s}
+/* 超长帧 → 若干个「以 $ 开头的完整帧」，绝不硬切字节 */
+function bpacks(raw,quiet){
+  var u8=bparse(raw),i,out=[],segs=[],cur=[];
+  if(u8.length<=20)return [raw];
+  var mode=(E('blePackMode')||{}).value||'slim';
+  /* 按 ASCII '$'(0x24) 边界拆 */
+  for(i=0;i<u8.length;i++){
+    if(u8[i]===0x24&&cur.length){segs.push(btxtOf(cur));cur=[]}
+    cur.push(u8[i]);
+  }
+  if(cur.length)segs.push(btxtOf(cur));
+  for(i=0;i<segs.length;i++){
+    var sg=segs[i];
+    if(sg.length<=20){out.push(bhex(bparse(hxOf(sg))));continue}
+    /* 单段仍 >20：绝不硬切，瘦身或跳过 */
+    if(mode==='slim'){
+      var slim=bslim(sg);
+      if(slim){out.push(bhex(bparse(hxOf(slim))));if(!quiet)blog('sys','SLIM','超长段 '+sg.length+'B → 压缩小数位为 '+slim.length+'B：'+sg+' → '+slim);continue}
+    }
+    if(!quiet)blog('err','SKIP','超长段 '+sg.length+'B 无法变完整帧，已跳过不发半截：'+sg+'（建议缩小路点坐标 / 勾选紧凑格式）');
+  }
+  return out;
+}
+/* Text 帧 → Hex 串（指令帧全是 ASCII） */
+function hxOf(str){var b=[],o=[],i,c;for(i=0;i<str.length;i++){c=str.charCodeAt(i);if(c<128)b.push(c);else{var u=encodeURIComponent(str.charAt(i));for(var q=1;q<u.length;q+=3)b.push(parseInt(u.substr(q,2),16));}}for(i=0;i<b.length;i++)o.push(('0'+b[i].toString(16).toUpperCase()).slice(-2));return o.join(' ')}
+/* 队列空了才取下一帧展开成包 */
+function bfill(){
+  var fs=bframes();if(!fs.length)return false;
+  var raw=fs[bleIdx%fs.length],pk;
+  try{pk=bpacks(raw)}catch(e){blog('err','ERR','第 '+(bleIdx+1)+' 帧解析失败：'+e.message);bleIdx++;return true}
+  bleIdx++;
+  if(!pk.length){blog('err','PACK','帧 #'+bleIdx+' 全部超长段无法成完整帧，已整帧跳过（未发半截帧）');}
+  else if(pk.length>1){
+    blog('sys','PACK','帧 #'+bleIdx+' 共 '+bparse(raw).length+'B → 自动拆 '+pk.length+' 个完整帧包');
+    for(var z=0;z<pk.length;z++)blog('sys','  └ 包'+(z+1)+'/'+pk.length,'('+bparse(pk[z]).length+'B) '+pk[z]);
+  }
+  for(var q=0;q<pk.length;q++)bleQueue.push(pk[q]);
+  blePacks+=pk.length;
+  return true;
+}
+function btick(){
+  var gd=0;
+  while(!bleQueue.length&&gd++<50){if(!bfill()){bstop();blog('err','ERR','没有可发的帧');return;}}
+  if(!bleQueue.length)return;
+  var raw=bleQueue.shift(),u8;
+  try{u8=bparse(raw)}catch(e){bstop();blog('err','ERR','包解析失败：'+e.message);return;}
+  bleTxN++;
+  bwrite(u8).then(function(){blog('tx','TX #'+bleTxN+' ('+u8.length+'B)',bhex(u8))})
+            .catch(function(e){bstop();blog('err','ERR','写入失败：'+(e&&e.message?e.message:e))});
+}
+function bstart(){
+  if(bleTimer)return;
+  if(!bleCh){blog('err','ERR','先点「连接 HC-08」');return;}
+  var iv=parseInt(E('bleIv').value,10);if(!(iv>20&&iv<10000))iv=100;
+  bleIdx=0;bleQueue=[];blePacks=0;bleTimer=setInterval(btick,iv);btick();
+  blog('sys','SYS','开始循环，发包间隔 '+iv+'ms，源='+((document.querySelector('input[name=bleSrc]:checked')||{}).value)+
+       '，超长帧='+(((E('blePackMode')||{}).value==='skip')?'按 $ 拆 + 超长跳过':'按 $ 拆 + 自动瘦身')+((E('bleStrict')&&E('bleStrict').checked)?' · 严格完整帧':''));
+  E('bleHint').innerHTML='<span class="ok">循环发送中</span> — 只发以 $ 开头的完整帧（≤20B），超长段瘦身/跳过，绝不发半截；路线改动下一轮即生效。';
+}
+function bstop(){
+  if(bleTimer){clearInterval(bleTimer);bleTimer=null;blog('sys','SYS','已停止，共发 '+bleTxN+' 包 / '+blePacks+' 包已展开');}
+  bleQueue=[];
+  E('bleHint').textContent='只在 $ 边界拆成完整帧、逐包 write；超长段自动压缩小数位，压不动就跳过报错，绝不产生半截帧。';
+}
+function bonDisc(){bstop();bleCh=null;bst(false,'已断开');blog('sys','SYS','GATT 断开')}
+
+/* 快捷帧 */
+var Q=[['$N,1','24 4E 2C 31'],['$B,5$Y,+000','24 42 2C 35 24 59 2C 2B 30 30 30'],
+       ['$B,5$Y,+030','24 42 2C 35 24 59 2C 2B 30 33 30'],['$B,5$Y,-030','24 42 2C 35 24 59 2C 2D 30 33 30'],
+       ['$N,0','24 4E 2C 30'],['$S','24 53']];
+Q.forEach(function(q){
+  var b=document.createElement('button');b.className='ghost mini';b.textContent=q[0];
+  b.addEventListener('click',function(){
+    E('bleHex').value=q[1];
+    document.querySelector('input[name=bleSrc][value=one]').checked=true;bswitch();
+    blog('sys','SYS','已填入 '+q[0]+' → '+q[1]);
+  });
+  E('bleQuick').appendChild(b);
+});
+function bswitch(){
+  var m=(document.querySelector('input[name=bleSrc]:checked')||{}).value||'gen';
+  E('bleGenBox').style.display =m==='gen'?'':'none';
+  E('bleListBox').style.display=m==='list'?'':'none';
+  E('bleOneBox').style.display =m==='one'?'':'none';
+  if(m==='gen')bsyncInfo();
+}
+document.querySelectorAll('input[name=bleSrc]').forEach(function(r){r.addEventListener('change',function(){bleQueue=[];bswitch()})});
+E('blePackMode').addEventListener('change',function(){bleQueue=[];bsyncInfo();blog('sys','SYS','超长帧策略已切换，队列已清空')});
+E('bleStrict').addEventListener('change',function(){bleQueue=[];blog('sys','SYS','严格完整帧 '+(E('bleStrict').checked?'已开启（拒发任何半截帧）':'已关闭'))});
+
+E('bleFill').addEventListener('click',function(){
+  E('bleList').value=(window.hc08HexFrames?window.hc08HexFrames():[]).join('\n');
+  document.querySelector('input[name=bleSrc][value=list]').checked=true;bswitch();
+  blog('sys','SYS','生成结果已填入帧列表，可自行删改');
+});
+
+E('bleConn').addEventListener('click',function(){
+  if(!navigator.bluetooth){
+    blog('err','ERR','此浏览器不支持 Web Bluetooth');
+    btip('<b>不能直连蓝牙</b>：需 <b>https / localhost</b> + Web Bluetooth。<b>iPhone</b>：设置 → App → Safari → 扩展 → beacio 打开并给「其他网站→允许」，Safari 页面菜单里 beacio → 始终允许在所有网站；仍无效就点 beacio 面板 → Enable Web Bluetooth。安卓用 Chrome，桌面用 Chrome/Edge。也可先用 ③ 复制 + 现成 BLE 助手 App。');
+    return;
+  }
+  navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]}).then(function(d){
+    bleDev=d;blog('sys','SYS','选中：'+(d.name||'(无名)')+' '+d.id);
+    bleDev.addEventListener('gattserverdisconnected',bonDisc);
+    return bleDev.gatt.connect();
+  }).then(function(g){return g.getPrimaryService(SVC)})
+    .then(function(sv){return sv.getCharacteristic(CHR)})
+    .then(function(c){
+      bleCh=c;
+      c.addEventListener('characteristicvaluechanged',function(e){
+        var v=e.target.value,u8=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
+        bleRxN++;E('bleRxStat').textContent='RX '+bleRxN+' 帧';
+        var h=E('bleHexV').checked?bhex(u8):'',t=E('bleTxtV').checked?btxt(u8):'',ex='';
+        if(t.indexOf('$H,')>=0)ex=' [心跳]';else if(t.indexOf('$O,')>=0)ex=' [障碍回传]';
+        blog('rx','RX ('+u8.length+'B)',(h?h+'  |  ':'')+(t||'')+ex);
+      });
+      if(c.properties&&c.properties.notify)return c.startNotifications();
+    }).then(function(){
+      bst(true,'已连接 · '+((bleDev&&bleDev.name)||'HC-08'));
+      blog('sys','SYS','FFE0/FFE1 就绪，Notify 已开');
+    }).catch(function(e){
+      blog('err','ERR','连接失败：'+(e&&e.message?e.message:e));
+      btip('<b>连接失败排查</b>：① 板子上电、HC-08 没被别的手机连着；② 页面必须 https / localhost（局域网 http 不算安全上下文）；③ 若提示未为当前站点启用，Safari 页面菜单 → beacio → Enable Web Bluetooth；④ 弹窗里选名字带 HC-08 的设备；⑤ 找不到 FFE0 就确认模块型号。');
+    });
+});
+E('bleDisc').addEventListener('click',function(){
+  bstop();
+  if(bleDev&&bleDev.gatt&&bleDev.gatt.connected)bleDev.gatt.disconnect();else bonDisc();
+});
+E('bleStart').addEventListener('click',bstart);
+E('bleStop').addEventListener('click',bstop);
+E('bleOnce').addEventListener('click',function(){
+  if(!bleCh){blog('err','ERR','先点「连接 HC-08」');return;}
+  bleQueue=[];
+  if(!bfill()){blog('err','ERR','没有可发的帧');return;}
+  var iv=Math.max(20,parseInt(E('bleIv').value,10)||100),pk=bleQueue.slice();bleQueue=[];
+  /* 逐包串行写，保证顺序 */
+  (function send(i){
+    if(i>=pk.length)return;
+    var u8;
+    try{u8=bparse(pk[i])}catch(e){blog('err','ERR',e.message);return;}
+    bleTxN++;
+    bwrite(u8).then(function(){
+      blog('tx','TX #'+bleTxN+' ('+u8.length+'B)',bhex(u8));
+      setTimeout(function(){send(i+1)},iv);
+    }).catch(function(e){blog('err','ERR','写入失败：'+(e&&e.message?e.message:e))});
+  })(0);
+});
+E('bleClr').addEventListener('click',function(){E('bleLog').innerHTML='';bleRxN=0;bleTxN=0;E('bleRxStat').textContent='RX 0 帧'});
+
+/* 环境自检 + 初始化 */
+if(navigator.bluetooth){
+  blog('sys','SYS','Web Bluetooth 可用 · '+(window.isSecureContext?'安全上下文 OK':'非安全上下文，连接可能被拒（需 https/localhost）'));
+  if(!window.isSecureContext)btip('<b>当前是 http 非安全上下文</b>：浏览器会拒绝直连。把本页放到任意 https 静态托管（如 GitHub Pages）即可用 ④ 直连发送。');
+}else{
+  blog('sys','SYS','Web Bluetooth 不可用：③ 复制/导出功能照常；iPhone 请确认 beacio 已「始终允许在所有网站」且当前是 https');
+}
+bsyncInfo();
+/* 生成器 render 后同步待发帧数 */
+setInterval(function(){if(!bleTimer)bsyncInfo()},1000);
+})();
+</script>
+</body>
+</html>
